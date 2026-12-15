@@ -6,7 +6,7 @@ Then open:
   - http://127.0.0.1:5000/          (Lexical Analyzer)
   - http://127.0.0.1:5000/semantic  (Semantic Analyzer IDE)
 
-Vercel deployment uses api/index.py which exports `app` from this module.
+Vercel natively detects this file as a zero-configuration Flask entrypoint.
 """
 
 from pathlib import Path

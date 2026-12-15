@@ -38,5 +38,5 @@ python -m unittest discover -s tests -v
 
 1. Push this repository to your GitHub account.
 2. Open [vercel.com/new](https://vercel.com/new) and import the repository.
-3. Keep default settings (no build command or custom output directory required — `vercel.json` routes all requests to `api/index.py` and bundles `templates/` and `static/`).
+3. Keep default settings — Vercel natively detects `app.py` as a zero-configuration Flask application and serves `templates/` and `static/` automatically.
 4. Click **Deploy** and open `/semantic` on your generated `.vercel.app` URL.

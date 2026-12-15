@@ -1,6 +1,5 @@
 import unittest
 
-from api.index import app as vercel_app
 from app import app
 from agimat_semantic import DEMO_VALID
 
@@ -9,9 +8,6 @@ class AppTests(unittest.TestCase):
     def setUp(self):
         app.config["TESTING"] = True
         self.client = app.test_client()
-
-    def test_vercel_entrypoint_exports_flask_app(self):
-        self.assertIs(vercel_app, app)
 
     def test_frontend_loads(self):
         res = self.client.get("/")

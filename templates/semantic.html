@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en" data-theme="dark-modern">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Agimat Semantic Analyzer — Visual Studio Code Workbench">
+  <title>error_showcase.agimat — Agimat Semantic Analyzer</title>
+
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='Agimat logo.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='semantic.css') }}">
+  <script src="{{ url_for('static', filename='semantic.js') }}" defer></script>
+</head>
+<body>
+  <div class="vscode-workbench" id="vscode-workbench">
+
+    <!-- ==================== TITLE BAR (35px) ==================== -->
+    <header class="titlebar" role="banner">
+      <div class="titlebar-left">
+        <a href="{{ url_for('semantic_page') }}" class="app-icon-link" title="Agimat Semantic Analyzer">
+          <img src="{{ url_for('static', filename='Agimat logo.png') }}" alt="" class="app-icon">
+        </a>
+
+        <nav class="menubar" aria-label="Application menu">
+          <div class="menu-item-wrap">
+            <button type="button" class="menu-btn" data-menu="file" aria-haspopup="menu" aria-expanded="false">File</button>
+            <div class="menu-dropdown" id="menu-file" role="menu" hidden>
+              <button type="button" class="menu-entry" role="menuitem" data-action="new-file">
+                <span>New Untitled File</span><kbd>untitled.agimat</kbd>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="quick-open">
+                <span>Open Sample File...</span><kbd>Ctrl+P</kbd>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" class="menu-entry" role="menuitem" data-action="reset-file">
+                <span>Revert File to Default</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="clear-editor">
+                <span>Clear Active Editor</span>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <a class="menu-entry" role="menuitem" href="{{ url_for('index') }}">
+                <span>Open Lexical Analyzer</span><kbd>/</kbd>
+              </a>
+            </div>
+          </div>
+
+          <div class="menu-item-wrap">
+            <button type="button" class="menu-btn" data-menu="edit" aria-haspopup="menu" aria-expanded="false">Edit</button>
+            <div class="menu-dropdown" id="menu-edit" role="menu" hidden>
+              <button type="button" class="menu-entry" role="menuitem" data-action="goto-line">
+                <span>Go to Line/Column...</span><kbd>Ctrl+G</kbd>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="next-error">
+                <span>Go to Next Problem</span><kbd>F8</kbd>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" class="menu-entry" role="menuitem" data-action="copy-json">
+                <span>Copy Semantic Report JSON</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="menu-item-wrap">
+            <button type="button" class="menu-btn" data-menu="view" aria-haspopup="menu" aria-expanded="false">View</button>
+            <div class="menu-dropdown" id="menu-view" role="menu" hidden>
+              <button type="button" class="menu-entry" role="menuitem" data-action="command-palette">
+                <span>Command Palette...</span><kbd>F1</kbd>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-sidebar">
+                <span>Toggle Primary Side Bar</span><kbd>Ctrl+B</kbd>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-inspector">
+                <span>Toggle Semantic Inspector</span><kbd>Ctrl+Alt+B</kbd>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" class="menu-entry" role="menuitem" data-action="view-problems">
+                <span>Problems</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="view-lines">
+                <span>Line-by-Line Audit</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="view-symbols">
+                <span>Symbol Table</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="view-ast">
+                <span>Decorated AST</span>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-error-lens">
+                <span>Toggle Error Lens</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-theme">
+                <span id="menu-theme-text">Color Theme: Light Modern</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="menu-item-wrap">
+            <button type="button" class="menu-btn" data-menu="run" aria-haspopup="menu" aria-expanded="false">Run</button>
+            <div class="menu-dropdown" id="menu-run" role="menu" hidden>
+              <button type="button" class="menu-entry" role="menuitem" data-action="run-analysis">
+                <span>Run Semantic Analysis</span><kbd>Ctrl+Enter</kbd>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-live">
+                <span id="menu-live-text">Disable Live Check</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Center Command Center -->
+      <div class="titlebar-center">
+        <button type="button" class="command-center" id="command-center-btn" title="Search files and run commands (Ctrl+P)">
+          <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+            <circle cx="6.7" cy="6.7" r="4.3"/>
+            <path d="M10.1 10.1L14 14" stroke-linecap="round"/>
+          </svg>
+          <span class="command-center-label">agimat-semantic-ide</span>
+        </button>
+      </div>
+
+      <!-- Right Layout Controls -->
+      <div class="titlebar-right">
+        <a href="{{ url_for('index') }}" class="title-link-btn" title="Switch to Lexical Analyzer (/)">
+          <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25">
+            <path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4M9 2.5L7 13.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Lexical</span>
+        </a>
+
+        <button type="button" class="layout-btn active" id="toggle-sidebar-btn" title="Toggle Primary Side Bar (Ctrl+B)" aria-label="Toggle Primary Side Bar" aria-pressed="true">
+          <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="1"/>
+            <rect x="2" y="3" width="3.8" height="10" fill="currentColor" stroke="none" class="layout-fill"/>
+            <line x1="5.8" y1="2.5" x2="5.8" y2="13.5"/>
+          </svg>
+        </button>
+
+        <button type="button" class="layout-btn active" id="toggle-inspector-btn" title="Toggle Secondary Side Bar (Ctrl+Alt+B)" aria-label="Toggle Secondary Side Bar" aria-pressed="true">
+          <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="1"/>
+            <rect x="10.2" y="3" width="3.8" height="10" fill="currentColor" stroke="none" class="layout-fill"/>
+            <line x1="10.2" y1="2.5" x2="10.2" y2="13.5"/>
+          </svg>
+        </button>
+
+        <button type="button" class="layout-btn" id="theme-toggle" title="Switch Color Theme (Dark Modern / Light Modern)" aria-label="Toggle Color Theme">
+          <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25">
+            <circle cx="8" cy="8" r="5.5"/>
+            <path d="M8 2.5a5.5 5.5 0 0 1 0 11V2.5z" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== WORKBENCH BODY ==================== -->
+    <div class="workbench-body" id="workbench-body">
+
+      <!-- ACTIVITY BAR (48px) -->
+      <aside class="activitybar" aria-label="Activity Bar">
+        <div class="activity-group">
+          <button type="button" class="activity-btn active" id="act-explorer" data-activity="explorer" title="Explorer (Ctrl+Shift+E)" aria-label="Explorer" aria-pressed="true">
+            <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+              <path d="M14.5 2.5H7a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 7 18.5h9.5a1.5 1.5 0 0 0 1.5-1.5V6l-3.5-3.5z"/>
+              <path d="M14.5 2.5V6H18"/>
+              <path d="M5.5 6.5H4A1.5 1.5 0 0 0 2.5 8v12A1.5 1.5 0 0 0 4 21.5h9.5A1.5 1.5 0 0 0 15 20v-1.5"/>
+            </svg>
+          </button>
+
+          <button type="button" class="activity-btn" id="act-search" data-activity="search" title="Filter Diagnostics" aria-label="Filter Diagnostics">
+            <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4">
+              <circle cx="10.5" cy="10.5" r="6.5"/>
+              <path d="M15.3 15.3L21 21" stroke-linecap="round"/>
+            </svg>
+          </button>
+
+          <button type="button" class="activity-btn" id="act-problems" data-activity="problems" title="Problems (Per-Line Errors)" aria-label="Problems">
+            <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9.5" cy="10.5" r="6.5"/>
+              <path d="M7.3 8.3l4.4 4.4M11.7 8.3l-4.4 4.4"/>
+              <path d="M15.8 11.5l5.4 9.2H10.4l5.4-9.2z"/>
+              <path d="M15.8 15.3v2.3M15.8 19.2h.01"/>
+            </svg>
+            <span class="activity-badge" id="activity-problems-badge" hidden>0</span>
+          </button>
+
+          <button type="button" class="activity-btn" id="act-symbols" data-activity="symbols" title="Symbol Table & Scopes" aria-label="Symbol Table">
+            <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="5" rx="0.8"/>
+              <rect x="14" y="10" width="7" height="4.5" rx="0.8"/>
+              <rect x="14" y="16.5" width="7" height="4.5" rx="0.8"/>
+              <path d="M6.5 8v10.75H14M6.5 12.25H14"/>
+            </svg>
+          </button>
+
+          <button type="button" class="activity-btn" id="act-run" data-activity="run" title="Run Semantic Analysis (Ctrl+Enter)" aria-label="Run Semantic Analysis">
+            <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+              <path d="M6.5 4.8L19 12 6.5 19.2V4.8z"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="activity-group activity-bottom">
+          <a href="{{ url_for('index') }}" class="activity-btn" title="Open Lexical Analyzer (/)" aria-label="Open Lexical Analyzer">
+            <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5M13.5 5l-3 14"/>
+            </svg>
+          </a>
+
+          <div class="settings-anchor">
+            <button type="button" class="activity-btn" id="settings-btn" title="Manage Settings" aria-label="Manage Settings" aria-haspopup="menu" aria-expanded="false">
+              <svg class="codicon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3.2"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 .92-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51.92H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+            <div class="settings-popover" id="settings-popover" role="menu" hidden>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-theme">
+                <span id="settings-theme-text">Color Theme: Light Modern</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-error-lens">
+                <span id="settings-lens-text">Error Lens: Enabled</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="toggle-live">
+                <span id="settings-live-text">Live Check: Enabled</span>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" class="menu-entry" role="menuitem" data-action="reset-layout">
+                <span>Reset Panel Layout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- PRIMARY SIDE BAR (EXPLORER + OUTLINE) -->
+      <aside class="primary-sidebar" id="primary-sidebar" aria-label="Explorer">
+        <div class="sidebar-header">
+          <span class="sidebar-title">EXPLORER</span>
+          <div class="sidebar-header-actions">
+            <button type="button" class="icon-action" id="new-file-btn" title="New Untitled Agimat File">
+              <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25">
+                <path d="M9.5 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5.5L9.5 2z"/>
+                <path d="M9.5 2v3.5H13M8 7.5v4M6 9.5h4" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <button type="button" class="icon-action" id="reset-file-btn" title="Revert Active File to Default Sample">
+              <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 6.5A5 5 0 1 1 4.2 11"/>
+                <path d="M2.5 3.5v3h3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Workspace Files Accordion -->
+        <section class="accordion-section" id="acc-files">
+          <button type="button" class="accordion-header" data-accordion="acc-files" aria-expanded="true">
+            <svg class="codicon chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 6L8 9.5 11.5 6"/>
+            </svg>
+            <span>AGIMAT-WORKSPACE</span>
+          </button>
+
+          <div class="accordion-body">
+            <div class="tree-folder" id="examples-folder-row">
+              <svg class="codicon chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4.5 6L8 9.5 11.5 6"/>
+              </svg>
+              <span class="tree-folder-name">examples</span>
+            </div>
+            <ul class="file-tree" id="explorer-file-list" role="tree" aria-label="Workspace files"></ul>
+          </div>
+        </section>
+
+        <!-- Outline Accordion (Live Symbols) -->
+        <section class="accordion-section accordion-outline" id="acc-outline">
+          <button type="button" class="accordion-header" data-accordion="acc-outline" aria-expanded="true">
+            <svg class="codicon chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.5 6L8 9.5 11.5 6"/>
+            </svg>
+            <span>OUTLINE</span>
+          </button>
+          <div class="accordion-body outline-scroll">
+            <ul class="outline-tree" id="outline-list" role="tree" aria-label="Document symbol outline"></ul>
+          </div>
+        </section>
+      </aside>
+
+      <!-- PRIMARY SASH -->
+      <div class="sash" id="primary-sash" role="separator" aria-orientation="vertical" aria-label="Resize Explorer" tabindex="0"></div>
+
+      <!-- CENTER EDITOR GROUP -->
+      <main class="editor-group" id="editor-group" aria-label="Agimat Code Editor">
+        <!-- Editor Tabs Strip (35px) -->
+        <div class="editor-tabs-bar">
+          <div class="editor-tabs-scroll" id="editor-tabs" role="tablist" aria-label="Open files"></div>
+
+          <div class="editor-actions">
+            <button type="button" class="icon-action run-icon-btn" id="sem-analyze-btn" title="Run Semantic Analysis (Ctrl+Enter)" aria-label="Run Semantic Analysis">
+              <svg class="codicon" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4.5 2.8L13 8l-8.5 5.2V2.8z"/>
+              </svg>
+            </button>
+            <button type="button" class="icon-action active" id="error-lens-btn" title="Toggle Inline Error Lens" aria-label="Toggle Inline Error Lens" aria-pressed="true">
+              <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+                <path d="M2 5h5M2 8h4M2 11h6"/>
+                <circle cx="11.5" cy="8.5" r="2.6"/>
+                <path d="M10.5 7.5l2 2M12.5 7.5l-2 2"/>
+              </svg>
+            </button>
+            <button type="button" class="icon-action" id="sem-clear-btn" title="Clear Active Editor" aria-label="Clear Active Editor">
+              <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Breadcrumbs Bar (22px) -->
+        <div class="breadcrumbs-bar" aria-label="Breadcrumb">
+          <span class="crumb">agimat-workspace</span>
+          <span class="crumb-sep" aria-hidden="true">›</span>
+          <span class="crumb">examples</span>
+          <span class="crumb-sep" aria-hidden="true">›</span>
+          <span class="crumb crumb-file" id="breadcrumb-file">error_showcase.agimat</span>
+          <span class="crumb-sep" id="breadcrumb-sym-sep" hidden aria-hidden="true">›</span>
+          <span class="crumb crumb-sym" id="breadcrumb-sym" hidden></span>
+        </div>
+
+        <!-- Editor Surface (Gutter + Syntax Overlay + Textarea + Overview Ruler) -->
+        <div class="editor-viewport" id="editor-viewport">
+          <div id="ide-gutter" class="ide-gutter" aria-hidden="true"></div>
+
+          <div class="ide-stage">
+            <div id="ide-highlight" class="ide-highlight" aria-hidden="true"></div>
+            <textarea
+              id="sem-source-code"
+              class="ide-textarea"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              wrap="off"
+              aria-label="Agimat source code editor"></textarea>
+          </div>
+
+          <!-- VS Code Right-Edge Overview Ruler -->
+          <div class="overview-ruler" id="overview-ruler" title="Diagnostics overview ruler — click a red marker to jump"></div>
+        </div>
+      </main>
+
+      <!-- SECONDARY SASH -->
+      <div class="sash" id="secondary-sash" role="separator" aria-orientation="vertical" aria-label="Resize Semantic Inspector" tabindex="0"></div>
+
+      <!-- RIGHT SECONDARY SIDE BAR (SEMANTIC ANALYZER INSPECTOR) -->
+      <aside class="inspector-sidebar" id="inspector-sidebar" aria-label="Semantic Analyzer Inspector">
+        <div class="panel-header">
+          <div class="panel-tabs" role="tablist" aria-label="Inspector views">
+            <button type="button" role="tab" class="panel-tab active" data-view="problems" aria-selected="true">
+              <span>PROBLEMS</span>
+              <span class="vscode-badge" id="tab-problems-count">0</span>
+            </button>
+            <button type="button" role="tab" class="panel-tab" data-view="lines" aria-selected="false">
+              <span>LINE AUDIT</span>
+            </button>
+            <button type="button" role="tab" class="panel-tab" data-view="symbols" aria-selected="false">
+              <span>SYMBOLS</span>
+              <span class="vscode-badge" id="tab-symbols-count">0</span>
+            </button>
+            <button type="button" role="tab" class="panel-tab" data-view="ast" aria-selected="false">
+              <span>AST</span>
+            </button>
+          </div>
+
+          <div class="panel-header-actions">
+            <span class="panel-time" id="kpi-time" title="Last semantic analysis duration">—</span>
+            <button type="button" class="icon-action" id="close-inspector-btn" title="Hide Semantic Inspector (Ctrl+Alt+B)" aria-label="Hide Semantic Inspector">
+              <svg class="codicon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+                <path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- VIEW 1: PROBLEMS -->
+        <div class="panel-view" id="view-problems">
+          <div class="panel-toolbar">
+            <input
+              type="search"
+              id="problem-search"
+              class="vscode-input"
+              placeholder="Filter (e.g. line, TypeMismatchError, message)"
+              aria-label="Filter problems">
+            <div class="phase-strip" role="group" aria-label="Filter by compiler phase">
+              <button type="button" class="phase-btn active" data-phase="ALL">All</button>
+              <button type="button" class="phase-btn" data-phase="Semantic">Semantic</button>
+              <button type="button" class="phase-btn" data-phase="Syntax">Syntax</button>
+              <button type="button" class="phase-btn" data-phase="Lexical">Lexical</button>
+            </div>
+          </div>
+
+          <div class="panel-scroll" id="problems-list"></div>
+        </div>
+
+        <!-- VIEW 2: LINE AUDIT -->
+        <div class="panel-view" id="view-lines" hidden>
+          <div class="panel-toolbar panel-toolbar-row">
+            <label class="vscode-check">
+              <input type="checkbox" id="filter-errors-only">
+              <span>Erroneous lines only</span>
+            </label>
+            <span class="toolbar-meta" id="lines-summary">0 lines</span>
+          </div>
+
+          <div class="panel-scroll">
+            <table class="vscode-table line-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-ln">LN</th>
+                  <th scope="col" class="col-st">ST</th>
+                  <th scope="col" class="col-src">SOURCE</th>
+                  <th scope="col">SEMANTIC CHECK / DIAGNOSTIC</th>
+                </tr>
+              </thead>
+              <tbody id="line-report-rows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VIEW 3: SYMBOLS -->
+        <div class="panel-view" id="view-symbols" hidden>
+          <div class="panel-toolbar panel-toolbar-row">
+            <label class="vscode-check">
+              <input type="checkbox" id="show-builtins">
+              <span>Show built-in environment</span>
+            </label>
+            <span class="toolbar-meta" id="symbols-summary">0 symbols</span>
+          </div>
+
+          <div class="panel-scroll">
+            <table class="vscode-table symbol-table">
+              <thead>
+                <tr>
+                  <th scope="col">IDENTIFIER</th>
+                  <th scope="col">KIND</th>
+                  <th scope="col">TYPE</th>
+                  <th scope="col">SCOPE</th>
+                  <th scope="col">STATE</th>
+                  <th scope="col" class="col-pos">POS</th>
+                </tr>
+              </thead>
+              <tbody id="symbol-rows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- VIEW 4: DECORATED AST -->
+        <div class="panel-view" id="view-ast" hidden>
+          <div class="panel-toolbar panel-toolbar-row">
+            <div class="phase-strip" role="group" aria-label="AST format">
+              <button type="button" class="phase-btn active" data-ast-mode="tree">Annotated Tree</button>
+              <button type="button" class="phase-btn" data-ast-mode="json">Report JSON</button>
+            </div>
+            <button type="button" class="vscode-btn" id="copy-semantic-json">Copy JSON</button>
+          </div>
+
+          <div class="panel-scroll ast-scroll" id="ast-tree-view"></div>
+          <pre class="panel-scroll json-scroll" id="ast-json-view" hidden></pre>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ==================== STATUS BAR (22px) ==================== -->
+    <footer class="statusbar" role="status" aria-live="polite">
+      <div class="sb-left">
+        <a href="{{ url_for('semantic_page') }}" class="sb-remote" title="Agimat Semantic Analyzer — 4-Pass Static Checker">
+          <svg class="codicon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 5l3.5 3-3.5 3M13.5 5L10 8l3.5 3"/>
+          </svg>
+          <span>Agimat</span>
+        </a>
+
+        <span class="sb-item" title="Compiler branch">
+          <svg class="codicon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+            <circle cx="5" cy="4" r="1.5"/>
+            <circle cx="5" cy="12" r="1.5"/>
+            <circle cx="11.5" cy="6.5" r="1.5"/>
+            <path d="M5 5.5v5M5 10.5c0-2.5 6.5-1 6.5-2.5"/>
+          </svg>
+          <span>semantic-analyzer</span>
+        </span>
+
+        <button type="button" class="sb-item sb-btn" id="sb-problems-btn" title="Show Problems">
+          <svg class="codicon-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3">
+            <circle cx="8" cy="8" r="5.8"/>
+            <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" stroke-linecap="round"/>
+          </svg>
+          <span id="sb-err-count">0</span>
+          <svg class="codicon-sm sb-warn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+            <path d="M8 2.4L14 13H2L8 2.4z"/>
+            <path d="M8 6.5v3M8 11.2h.01" stroke-linecap="round"/>
+          </svg>
+          <span>0</span>
+        </button>
+
+        <span class="sb-item sb-muted" id="sb-breakdown">4-Pass Semantic Analyzer</span>
+      </div>
+
+      <div class="sb-right">
+        <button type="button" class="sb-item sb-btn" id="cursor-pos" title="Go to Line/Column (Ctrl+G)">Ln 1, Col 1</button>
+        <span class="sb-item">Spaces: 4</span>
+        <span class="sb-item">UTF-8</span>
+        <span class="sb-item">LF</span>
+        <span class="sb-item" id="sb-lang">{ } Agimat</span>
+        <button type="button" class="sb-item sb-btn" id="sb-lens-toggle" title="Toggle Inline Error Lens">Error Lens: On</button>
+        <button type="button" class="sb-item sb-btn" id="sb-live-toggle" title="Toggle Automatic Analysis While Typing">Live: On</button>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ==================== QUICK OPEN / COMMAND PALETTE (Ctrl+P / F1) ==================== -->
+  <div class="palette-backdrop" id="palette-backdrop" hidden>
+    <div class="quick-open" role="dialog" aria-modal="true" aria-label="Quick Open and Command Palette">
+      <div class="quick-open-input-wrap">
+        <input
+          type="text"
+          id="palette-input"
+          class="quick-open-input"
+          placeholder="Search files by name, type '>' for commands, or ':line' to jump"
+          autocomplete="off"
+          spellcheck="false">
+      </div>
+      <ul class="quick-open-list" id="palette-list" role="listbox"></ul>
+    </div>
+  </div>
+</body>
+</html>

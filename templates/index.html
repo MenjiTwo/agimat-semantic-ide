@@ -1,0 +1,247 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Agimat programming language lexical analyzer">
+
+  <title>Agimat • Lexical Analyzer</title>
+
+  <!-- Agimat browser tab icon -->
+  <link rel="icon" type="image/png"
+        href="{{ url_for('static', filename='Agimat logo.png') }}">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+
+<body>
+  <div class="site-shell">
+
+    <header class="site-header">
+      <div class="brand">
+
+        <!-- AGIMAT LOGO -->
+        <img
+          src="{{ url_for('static', filename='Agimat logo.png') }}"
+          alt="Agimat Logo"
+          class="brand-logo"
+        >
+
+        <div class="brand-text">
+          <strong>AGIMAT</strong>
+          <span>LEXICAL ANALYZER</span>
+        </div>
+      </div>
+
+      <nav class="site-nav" aria-label="Analyzer stages">
+        <a href="{{ url_for('index') }}" class="nav-pill active" aria-current="page">
+          <span class="nav-step">01</span> Lexical Analyzer
+        </a>
+        <a href="{{ url_for('semantic_page') }}" class="nav-pill">
+          <span class="nav-step">02</span> Semantic Analyzer IDE
+        </a>
+      </nav>
+
+      <div class="top-meta">
+        <span class="status-dot" aria-hidden="true"></span>
+        PPL
+        <span class="top-meta-divider">/</span>
+        GROUP 7
+      </div>
+    </header>
+
+    <main>
+      <div class="intro">
+        <div class="eyebrow">
+          DOMAIN-SPECIFIC LANGUAGE
+          <span class="slash">/</span>
+          TOKEN INSPECTOR
+        </div>
+
+        <h1>
+          Understand your <em>code</em>, one token at a time.
+        </h1>
+
+        <p>
+          Paste Agimat source code, run lexical analysis,
+          and inspect each lexeme, its token classification,
+          and source position.
+        </p>
+      </div>
+
+      <div class="workspace">
+
+        <!-- SOURCE CODE EDITOR -->
+        <section class="panel editor-panel" aria-labelledby="editor-heading">
+
+          <div class="panel-heading">
+            <div>
+              <div class="panel-kicker">01 / INPUT</div>
+              <h2 id="editor-heading">Source editor</h2>
+            </div>
+
+            <label class="examples-label" for="example-select">
+              Example
+              <select id="example-select" aria-label="Load example program">
+                <option value="conditional">Conditional</option>
+                <option value="agent">Model &amp; agent</option>
+                <option value="loop">Control flow</option>
+                <option value="blank">Blank editor</option>
+              </select>
+            </label>
+          </div>
+
+          <form id="analyze-form">
+            <label class="sr-only" for="source-code">
+              Agimat source code
+            </label>
+
+            <div class="code-editor">
+              <div class="code-editor-top">
+                <span class="file-name">program.agimat</span>
+                <span class="language-tag">AGIMAT</span>
+              </div>
+
+              <div class="code-editor-body">
+                <div id="line-numbers"
+                     class="line-numbers"
+                     aria-hidden="true">1</div>
+
+                <textarea
+                  id="source-code"
+                  spellcheck="false"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  rows="16"
+                  aria-describedby="editor-shortcut"></textarea>
+              </div>
+            </div>
+
+            <div class="form-bottom">
+
+              <label class="toggle-label">
+                <input type="checkbox" id="include-noise">
+                <span>Include noise words</span>
+              </label>
+
+              <div class="form-actions">
+                <button
+                  type="button"
+                  class="button button-ghost"
+                  id="clear-code">
+                  Clear
+                </button>
+
+                <button
+                  type="submit"
+                  class="button button-primary"
+                  id="analyze-button">
+                  Analyze code
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+
+            </div>
+          </form>
+
+          <p id="editor-shortcut" class="hint">
+            TIP: Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
+            to analyze. Noise words are omitted by default.
+          </p>
+        </section>
+
+        <!-- TOKEN OUTPUT -->
+        <section class="panel output-panel" aria-labelledby="results-heading">
+
+          <div class="panel-heading">
+            <div>
+              <div class="panel-kicker">02 / OUTPUT</div>
+              <h2 id="results-heading">Token stream</h2>
+            </div>
+
+            <div class="result-total">
+              <strong id="token-count">—</strong>
+              <span>TOKENS</span>
+            </div>
+          </div>
+
+          <div class="output-tools">
+
+            <div class="tabs" role="group" aria-label="Result format">
+              <button
+                type="button"
+                id="table-tab"
+                class="tab active"
+                aria-pressed="true">
+                Table
+              </button>
+
+              <button
+                type="button"
+                id="json-tab"
+                class="tab"
+                aria-pressed="false">
+                JSON
+              </button>
+            </div>
+
+            <button
+              type="button"
+              id="copy-json"
+              class="button button-mini"
+              disabled>
+              Copy JSON
+            </button>
+          </div>
+
+          <div
+            id="status-message"
+            class="status-line"
+            role="status"
+            aria-live="polite">
+            Ready to analyze your code.
+          </div>
+
+          <div id="table-view" class="table-scroll">
+            <table class="token-table">
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">Lexeme</th>
+                  <th scope="col">Token type</th>
+                  <th scope="col">Line</th>
+                  <th scope="col">Col</th>
+                </tr>
+              </thead>
+
+              <tbody id="token-rows">
+                <tr>
+                  <td colspan="5" class="empty-state">
+                    Your tokens will appear here after analysis.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <pre id="json-view" class="json-view" hidden></pre>
+
+          <div class="result-footer">
+            <span>LEXICAL ANALYSIS ONLY</span>
+            <span>NO EXECUTION · NO MODEL INFERENCE</span>
+          </div>
+
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>AGIMAT / LEXICAL ANALYZER </span>
+      <span>Running with Flask + Vanilla JavaScript</span>
+    </footer>
+
+  </div>
+</body>
+</html>

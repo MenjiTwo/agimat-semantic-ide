@@ -26,7 +26,7 @@ class AppTests(unittest.TestCase):
             "/static/script.js",
             "/static/semantic.css",
             "/static/semantic.js",
-            "/static/Agimat%20logo.png",
+            "/static/agimat-logo.png",
         ):
             with self.client.get(path) as res:
                 self.assertEqual(res.status_code, 200, f"Failed static path: {path}")

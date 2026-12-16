@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Agimat Semantic Analyzer — Visual Studio Code Workbench">
-  <title>error_showcase.agimat — Agimat Semantic Analyzer</title>
+  <title>03_invalid_token_to_parser.agimat — Agimat Semantic Analyzer</title>
 
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='agimat-logo.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='semantic.css') }}">
@@ -76,6 +76,9 @@
               <div class="menu-sep" role="separator"></div>
               <button type="button" class="menu-entry" role="menuitem" data-action="view-problems">
                 <span>Problems</span>
+              </button>
+              <button type="button" class="menu-entry" role="menuitem" data-action="view-tokens">
+                <span>Token Stream (Lexer → Parser)</span>
               </button>
               <button type="button" class="menu-entry" role="menuitem" data-action="view-lines">
                 <span>Line-by-Line Audit</span>
@@ -270,6 +273,7 @@
                 <path d="M4.5 6L8 9.5 11.5 6"/>
               </svg>
               <span class="tree-folder-name">examples</span>
+              <span class="tree-folder-hint">2 valid · 5 error</span>
             </div>
             <ul class="file-tree" id="explorer-file-list" role="tree" aria-label="Workspace files"></ul>
           </div>
@@ -325,7 +329,7 @@
           <span class="crumb-sep" aria-hidden="true">›</span>
           <span class="crumb">examples</span>
           <span class="crumb-sep" aria-hidden="true">›</span>
-          <span class="crumb crumb-file" id="breadcrumb-file">error_showcase.agimat</span>
+          <span class="crumb crumb-file" id="breadcrumb-file">03_invalid_token_to_parser.agimat</span>
           <span class="crumb-sep" id="breadcrumb-sym-sep" hidden aria-hidden="true">›</span>
           <span class="crumb crumb-sym" id="breadcrumb-sym" hidden></span>
         </div>
@@ -362,6 +366,10 @@
               <span>PROBLEMS</span>
               <span class="vscode-badge" id="tab-problems-count">0</span>
             </button>
+            <button type="button" role="tab" class="panel-tab" data-view="tokens" aria-selected="false">
+              <span>TOKENS</span>
+              <span class="vscode-badge" id="tab-tokens-count">0</span>
+            </button>
             <button type="button" role="tab" class="panel-tab" data-view="lines" aria-selected="false">
               <span>LINE AUDIT</span>
             </button>
@@ -394,14 +402,40 @@
               placeholder="Filter (e.g. line, TypeMismatchError, message)"
               aria-label="Filter problems">
             <div class="phase-strip" role="group" aria-label="Filter by compiler phase">
-              <button type="button" class="phase-btn active" data-phase="ALL">All</button>
-              <button type="button" class="phase-btn" data-phase="Semantic">Semantic</button>
-              <button type="button" class="phase-btn" data-phase="Syntax">Syntax</button>
-              <button type="button" class="phase-btn" data-phase="Lexical">Lexical</button>
+              <button type="button" class="phase-btn active" data-phase="ALL">All <span class="phase-cnt" id="phase-count-all">0</span></button>
+              <button type="button" class="phase-btn" data-phase="Lexical">Lexical <span class="phase-cnt" id="phase-count-lexical">0</span></button>
+              <button type="button" class="phase-btn" data-phase="Syntax">Syntax <span class="phase-cnt" id="phase-count-syntax">0</span></button>
+              <button type="button" class="phase-btn" data-phase="Semantic">Semantic <span class="phase-cnt" id="phase-count-semantic">0</span></button>
             </div>
           </div>
 
           <div class="panel-scroll" id="problems-list"></div>
+        </div>
+
+        <!-- VIEW 2: TOKEN STREAM (LEXER -> PARSER HANDOFF) -->
+        <div class="panel-view" id="view-tokens" hidden>
+          <div class="panel-toolbar panel-toolbar-row">
+            <label class="vscode-check">
+              <input type="checkbox" id="filter-invalid-tokens">
+              <span>Invalid tokens only</span>
+            </label>
+            <span class="toolbar-meta" id="tokens-summary">0 tokens</span>
+          </div>
+
+          <div class="panel-scroll">
+            <table class="vscode-table token-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-ln">#</th>
+                  <th scope="col">TOKEN TYPE</th>
+                  <th scope="col">LEXEME</th>
+                  <th scope="col" class="col-pos">POS</th>
+                  <th scope="col">PARSER HANDOFF</th>
+                </tr>
+              </thead>
+              <tbody id="token-stream-rows"></tbody>
+            </table>
+          </div>
         </div>
 
         <!-- VIEW 2: LINE AUDIT -->

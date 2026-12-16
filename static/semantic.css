@@ -642,6 +642,11 @@ button, input, a {
   color: var(--vsc-fg);
   font-size: 13px;
 }
+.tree-folder-hint {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--vsc-fg-dim);
+}
 
 .file-tree,
 .outline-tree {
@@ -1276,6 +1281,9 @@ button, input, a {
 }
 
 .phase-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   height: 20px;
   padding: 0 7px;
   border: 1px solid transparent;
@@ -1284,6 +1292,11 @@ button, input, a {
   color: var(--vsc-fg-muted);
   font-size: 11.5px;
   cursor: pointer;
+}
+.phase-cnt {
+  font-family: var(--code-font);
+  font-size: 10.5px;
+  opacity: 0.78;
 }
 .phase-btn:hover {
   background: var(--vsc-hover);
@@ -1410,6 +1423,32 @@ button, input, a {
   font-family: var(--code-font);
   font-size: 11.5px;
   margin-right: 6px;
+}
+.problem-phase-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 2px;
+  font-family: var(--code-font);
+  font-size: 10.5px;
+  font-weight: 600;
+  vertical-align: baseline;
+}
+.problem-phase-tag.Lexical {
+  background: rgba(241, 76, 76, 0.16);
+  color: var(--vsc-error);
+}
+.problem-phase-tag.Syntax {
+  background: rgba(204, 167, 0, 0.18);
+  color: var(--vsc-warning);
+}
+.problem-phase-tag.Semantic {
+  background: rgba(55, 148, 255, 0.16);
+  color: var(--vsc-info);
+}
+.problem-item.selected .problem-phase-tag {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 .problem-loc {
   color: var(--vsc-fg-dim);
@@ -1579,6 +1618,46 @@ button, input, a {
 .kind-label.BUILTIN,
 .kind-label.STRATEGY,
 .kind-label.TOOL { color: var(--sym-builtin); }
+
+/* Token Stream Table (Lexer -> Parser Handoff) */
+.tok-type-tag {
+  font-family: var(--code-font);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--syn-keyword);
+  white-space: nowrap;
+}
+.tok-type-tag.INVALID {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: rgba(241, 76, 76, 0.18);
+  color: var(--vsc-error);
+}
+.tok-type-tag.IDENTIFIER { color: var(--syn-var); }
+.tok-type-tag.STRING { color: var(--syn-string); }
+.tok-type-tag.INTEGER_LITERAL,
+.tok-type-tag.FLOAT_LITERAL,
+.tok-type-tag.DURATION_LITERAL { color: var(--syn-number); }
+.tok-type-tag.KEYWORD,
+.tok-type-tag.RESERVED { color: var(--syn-control); }
+.tok-type-tag.LOGICAL,
+.tok-type-tag.BOOLEAN_LITERAL { color: var(--syn-keyword); }
+
+.tok-handoff-ok {
+  color: var(--vsc-fg-dim);
+  font-size: 11.5px;
+}
+.tok-handoff-err {
+  color: var(--vsc-error);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.tree-file-ok {
+  font-size: 11px;
+  color: var(--vsc-success);
+  flex-shrink: 0;
+}
 
 /* ==================== AST TREE & JSON VIEW ==================== */
 .ast-scroll {

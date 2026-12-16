@@ -14,6 +14,7 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
 from agimat_lexer import LexicalError, tokenize_dicts
+from agimat_parser import scan_with_recovery
 from agimat_semantic import analyze_semantics
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -44,6 +45,7 @@ def tokenize_code():
 
     code = payload.get("code")
     include_noise = payload.get("include_noise", False)
+    recover_invalid = payload.get("recover_invalid", False)
 
     if not isinstance(code, str):
         return jsonify(error="The 'code' field must be a string."), 400
@@ -51,6 +53,18 @@ def tokenize_code():
         return jsonify(error="Enter some Agimat code before analyzing."), 400
     if not isinstance(include_noise, bool):
         return jsonify(error="The 'include_noise' field must be true or false."), 400
+    if not isinstance(recover_invalid, bool):
+        return jsonify(error="The 'recover_invalid' field must be true or false."), 400
+
+    if recover_invalid:
+        tokens_obj, lex_errors = scan_with_recovery(code)
+        tokens = [t.to_dict() for t in tokens_obj]
+        return jsonify(
+            tokens=tokens,
+            count=len(tokens),
+            invalid_count=sum(1 for t in tokens_obj if t.type == "INVALID"),
+            errors=[e.to_dict() for e in lex_errors],
+        )
 
     try:
         tokens = tokenize_dicts(code, include_noise=include_noise)

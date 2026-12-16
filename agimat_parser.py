@@ -71,8 +71,9 @@ def scan_with_recovery(source: str) -> tuple[list[Token], list[Diagnostic]]:
     """Scan Agimat source using agimat_lexer rules while recovering from errors.
 
     Unlike tokenize() which raises on the first LexicalError, this collects
-    every lexical error per line so the IDE can highlight all erroneous lines
-    at once and continue to syntax and semantic analysis on valid tokens.
+    every lexical error per line AND emits explicit Token("INVALID", ...)
+    entries into the token stream so the parser receives invalid tokens
+    directly, reports how it rejects them, and recovers cleanly.
     """
     lines = source.splitlines()
     tokens: list[Token] = []
@@ -127,10 +128,12 @@ def scan_with_recovery(source: str) -> tuple[list[Token], list[Diagnostic]]:
                     break
                 advance()
             if not closed:
+                bad_comment = source[start:min(index, start + 24)]
+                tokens.append(Token("INVALID", bad_comment, s_line, s_col))
                 errors.append(Diagnostic(
                     phase="Lexical",
                     error_class="LexicalError",
-                    message="Unterminated block comment '/* ... */'.",
+                    message="Unterminated block comment '/* ... */' (emitted INVALID token to parser).",
                     line=s_line,
                     col=s_col,
                     end_col=s_col + 2,
@@ -157,10 +160,12 @@ def scan_with_recovery(source: str) -> tuple[list[Token], list[Diagnostic]]:
                 else:
                     advance()
             if not closed:
+                bad_str = source[start:index]
+                tokens.append(Token("INVALID", bad_str, s_line, s_col))
                 errors.append(Diagnostic(
                     phase="Lexical",
                     error_class="LexicalError",
-                    message="Unterminated string literal before end of line or file.",
+                    message=f"Unterminated string literal {bad_str!r} before end of line or file (emitted INVALID token to parser).",
                     line=s_line,
                     col=s_col,
                     end_col=max(s_col + 1, col),
@@ -195,10 +200,11 @@ def scan_with_recovery(source: str) -> tuple[list[Token], list[Diagnostic]]:
                 while _identifier_body(peek()):
                     advance()
                 bad = source[start:index]
+                tokens.append(Token("INVALID", bad, s_line, s_col))
                 errors.append(Diagnostic(
                     phase="Lexical",
                     error_class="LexicalError",
-                    message=f"Invalid numeric literal {bad!r}: identifiers cannot start with a digit.",
+                    message=f"Invalid numeric literal {bad!r}: identifiers cannot start with a digit (emitted INVALID token to parser).",
                     line=s_line,
                     col=s_col,
                     end_col=s_col + len(bad),
@@ -217,10 +223,11 @@ def scan_with_recovery(source: str) -> tuple[list[Token], list[Diagnostic]]:
                 tokens.append(Token("REL_DOUBLE", source[start:index], s_line, s_col))
             elif ch == "!":
                 advance()
+                tokens.append(Token("INVALID", "!", s_line, s_col))
                 errors.append(Diagnostic(
                     phase="Lexical",
                     error_class="LexicalError",
-                    message="Standalone '!' is invalid in Agimat; use 'not' for negation or '!=' for inequality.",
+                    message="Standalone '!' is invalid in Agimat; use 'not' for negation or '!=' for inequality (emitted INVALID token to parser).",
                     line=s_line,
                     col=s_col,
                     end_col=s_col + 1,
@@ -235,10 +242,11 @@ def scan_with_recovery(source: str) -> tuple[list[Token], list[Diagnostic]]:
             tokens.append(Token(DELIMITERS[ch], ch, s_line, s_col))
         else:
             advance()
+            tokens.append(Token("INVALID", ch, s_line, s_col))
             errors.append(Diagnostic(
                 phase="Lexical",
                 error_class="LexicalError",
-                message=f"Unrecognized character {ch!r} outside Agimat's alphabet ALPHA.",
+                message=f"Unrecognized character {ch!r} outside Agimat's alphabet ALPHA (emitted INVALID token to parser).",
                 line=s_line,
                 col=s_col,
                 end_col=s_col + 1,
@@ -839,11 +847,11 @@ class AgimatParser:
             return self._advance()
         return None
 
-    def _error(self, tok: Token, message: str, hint: str = "") -> _ParseAbort:
+    def _error(self, tok: Token, message: str, hint: str = "", error_class: str = "SyntaxError") -> _ParseAbort:
         end_c = tok.col + max(1, len(tok.lexeme))
         self.errors.append(Diagnostic(
             phase="Syntax",
-            error_class="SyntaxError",
+            error_class=error_class,
             message=message,
             line=tok.line,
             col=tok.col,
@@ -853,19 +861,35 @@ class AgimatParser:
         ))
         return _ParseAbort()
 
+    def _invalid_token_error(self, tok: Token, expected: str) -> _ParseAbort:
+        return self._error(
+            tok,
+            (
+                f"Parser received INVALID token {tok.lexeme!r} from the lexical analyzer "
+                f"while expecting {expected} (line {tok.line}, col {tok.col}); "
+                f"skipping to next recovery point."
+            ),
+            hint=f"Fix the invalid lexeme {tok.lexeme!r} at line {tok.line}, col {tok.col} so the lexer produces a valid token.",
+            error_class="InvalidTokenError",
+        )
+
     def _expect(self, tok_type: str, lexeme: str | None = None, msg: str | None = None, hint: str = "") -> Token:
         if self._check(tok_type, lexeme):
             return self._advance()
         tok = self._peek()
         expected = f"'{lexeme}'" if lexeme else tok_type
+        if tok.type == "INVALID":
+            raise self._invalid_token_error(tok, expected)
         found = f"'{tok.lexeme}'" if tok.lexeme else "end of file"
         raise self._error(tok, msg or f"Expected {expected}, found {found}.", hint=hint)
 
     def _expect_semicolon(self, context: str) -> None:
         if self._match("SEMICOLON"):
             return
-        prev = self._prev()
         tok = self._peek()
+        if tok.type == "INVALID":
+            raise self._invalid_token_error(tok, f"';' after {context}")
+        prev = self._prev()
         found = f"'{tok.lexeme}'" if tok.lexeme else "end of file"
         # Report missing semicolon at the end of the offending line!
         end_c = prev.col + max(1, len(prev.lexeme))
@@ -882,6 +906,7 @@ class AgimatParser:
 
     def _synchronize(self) -> None:
         """Advance to the next clean statement boundary after a syntax error."""
+        err_line = self._peek().line if not self._at_end() else self._prev().line
         if not self._at_end():
             self._advance()
         while not self._at_end():
@@ -891,6 +916,10 @@ class AgimatParser:
             if tok.type == "RBRACE":
                 return
             if tok.type in ("RESERVED", "KEYWORD") and tok.lexeme in SYNC_KEYWORDS:
+                return
+            if tok.line > err_line and tok.type == "IDENTIFIER" and self._peek(1).type in ("ASSIGN", "IDENTIFIER"):
+                return
+            if tok.line > err_line and tok.type == "INVALID":
                 return
             self._advance()
 
@@ -929,6 +958,9 @@ class AgimatParser:
         if self._match("SEMICOLON"):
             return None
 
+        if tok.type == "INVALID":
+            raise self._invalid_token_error(tok, "a statement")
+
         if tok.type == "RESERVED":
             if tok.lexeme in PRIMITIVE_TYPES:
                 return self._parse_var_decl()
@@ -951,7 +983,15 @@ class AgimatParser:
             if tok.lexeme == "while":
                 return self._parse_while_stmt()
             if tok.lexeme == "else":
-                raise self._error(tok, "Unexpected 'else' without a matching 'if' block.")
+                self._advance()
+                self._error(
+                    tok,
+                    "Unexpected 'else' without a matching 'if' block.",
+                    hint="Place 'else' immediately after a preceding 'if { ... }' block.",
+                )
+                if self._check("LBRACE"):
+                    self._parse_block()
+                return None
 
         if tok.type == "KEYWORD":
             if tok.lexeme == "guard":
@@ -987,6 +1027,8 @@ class AgimatParser:
         tok = self._peek()
         if (tok.type == "RESERVED" and tok.lexeme in PRIMITIVE_TYPES) or tok.type == "IDENTIFIER":
             return self._advance()
+        if tok.type == "INVALID":
+            raise self._invalid_token_error(tok, "a type name (int, float, string, bool, list, or schema)")
         raise self._error(
             tok,
             f"Expected a type name (int, float, string, bool, list, or schema), found '{tok.lexeme or 'EOF'}'.",
@@ -1031,29 +1073,41 @@ class AgimatParser:
         self._expect("LBRACE", "{", f"Expected '{{' to open schema '{name_tok.lexeme}'.")
         fields: list[SchemaField] = []
         while not self._at_end() and not self._check("RBRACE"):
-            f_name = self._expect("IDENTIFIER", msg="Expected field name inside schema body.")
-            self._expect("COLON", ":", f"Expected ':' after schema field '{f_name.lexeme}'.")
-            f_type = self._parse_type_token()
-            fields.append(SchemaField(
-                line=f_name.line,
-                col=f_name.col,
-                end_col=f_type.col + len(f_type.lexeme),
-                name=f_name.lexeme,
-                type_name=f_type.lexeme,
-                type_col=f_type.col,
-            ))
-            if self._match("COMMA"):
-                continue
-            if self._match("SEMICOLON"):
-                # Tolerate semicolon separator inside schema with a helpful warning?
-                # Better: keep strict per EBNF or allow trailing comma cleanly.
-                continue
-            if not self._check("RBRACE"):
-                raise self._error(
-                    self._peek(),
-                    f"Expected ',' or '}}' after schema field '{f_name.lexeme}'.",
-                    hint="Separate schema fields with commas ','.",
+            try:
+                f_name = self._expect("IDENTIFIER", msg="Expected field name inside schema body.")
+                self._expect(
+                    "COLON",
+                    ":",
+                    f"Expected ':' after schema field '{f_name.lexeme}'.",
+                    hint="Schema fields use 'fieldName: type' syntax.",
                 )
+                f_type = self._parse_type_token()
+                fields.append(SchemaField(
+                    line=f_name.line,
+                    col=f_name.col,
+                    end_col=f_type.col + len(f_type.lexeme),
+                    name=f_name.lexeme,
+                    type_name=f_type.lexeme,
+                    type_col=f_type.col,
+                ))
+                if self._match("COMMA"):
+                    continue
+                if self._match("SEMICOLON"):
+                    continue
+                if not self._check("RBRACE"):
+                    raise self._error(
+                        self._peek(),
+                        f"Expected ',' or '}}' after schema field '{f_name.lexeme}'.",
+                        hint="Separate schema fields with commas ','.",
+                    )
+            except _ParseAbort:
+                # Recover cleanly to the next comma or closing brace inside schema
+                if not self._at_end() and not self._check("RBRACE"):
+                    self._advance()
+                while not self._at_end() and not self._check("RBRACE"):
+                    if self._match("COMMA") or self._match("SEMICOLON"):
+                        break
+                    self._advance()
         self._expect("RBRACE", "}", f"Expected '}}' to close schema '{name_tok.lexeme}'.")
         self._match("SEMICOLON")  # optional trailing semicolon
         return SchemaDecl(
@@ -1075,6 +1129,11 @@ class AgimatParser:
                 tok = self._peek()
                 if tok.type == "KEYWORD" and tok.lexeme in AGENT_DIRECTIVES:
                     directives.append(self._parse_agent_directive())
+                elif tok.type == "INVALID":
+                    raise self._invalid_token_error(
+                        tok,
+                        f"an agent directive inside agent '{name_tok.lexeme}'",
+                    )
                 else:
                     raise self._error(
                         tok,
@@ -1177,6 +1236,8 @@ class AgimatParser:
                 tok = self._peek()
                 if tok.type == "KEYWORD" and tok.lexeme == "assert":
                     assertions.append(self._parse_assert_stmt())
+                elif tok.type == "INVALID":
+                    raise self._invalid_token_error(tok, "'assert' inside guard block")
                 else:
                     raise self._error(
                         tok,
@@ -1209,6 +1270,13 @@ class AgimatParser:
             task = self._parse_expr()
         finally:
             self._allow_postfix_index = prev_idx_flag
+        if self._check("SEMICOLON") or self._check("KEYWORD", "strategy") or self._at_end():
+            tok = self._peek()
+            raise self._error(
+                tok,
+                f"Expected target agent list '[AgentA, ...]' in 'dispatch' statement, found '{tok.lexeme or 'EOF'}'.",
+                hint="Use syntax: dispatch <task> to [AgentA, AgentB] strategy=consensus;",
+            )
         agents = self._parse_list_lit() if self._check("LBRACKET") else self._parse_expr()
         strategy = None
         if self._match("KEYWORD", "strategy"):
@@ -1234,16 +1302,29 @@ class AgimatParser:
         self._expect_semicolon("'ground' statement")
         return GroundStmt(line=kw.line, col=kw.col, end_col=docs.end_col, docs=docs)
 
+    def _parse_condition_before_block(self, kw_tok: Token) -> ASTNode:
+        """Parse a condition expression for if/while, recovering cleanly to '{' if broken."""
+        try:
+            return self._parse_expr()
+        except _ParseAbort:
+            while not self._at_end() and self._peek().line == kw_tok.line and not self._check("LBRACE"):
+                if self._check("SEMICOLON") or self._check("RBRACE"):
+                    raise
+                self._advance()
+            if self._check("LBRACE"):
+                return Literal(line=kw_tok.line, col=kw_tok.col, end_col=kw_tok.col + len(kw_tok.lexeme), lit_type="bool", raw="false")
+            raise
+
     def _parse_if_stmt(self) -> IfStmt:
         kw = self._advance()  # if
-        cond = self._parse_expr()
+        cond = self._parse_condition_before_block(kw)
         then_blk = self._parse_block()
         elifs: list[tuple[ASTNode, Block, int]] = []
         else_blk = None
         while self._match("RESERVED", "else"):
             if self._check("RESERVED", "if"):
                 elif_kw = self._advance()
-                elif_cond = self._parse_expr()
+                elif_cond = self._parse_condition_before_block(elif_kw)
                 elif_blk = self._parse_block()
                 elifs.append((elif_cond, elif_blk, elif_kw.line))
             else:
@@ -1311,7 +1392,7 @@ class AgimatParser:
 
     def _parse_while_stmt(self) -> WhileStmt:
         kw = self._advance()  # while
-        cond = self._parse_expr()
+        cond = self._parse_condition_before_block(kw)
         body = self._parse_block()
         return WhileStmt(line=kw.line, col=kw.col, end_col=cond.end_col, condition=cond, body=body)
 
@@ -1434,6 +1515,8 @@ class AgimatParser:
         if tok.type == "IDENTIFIER":
             self._advance()
             return Identifier(line=tok.line, col=tok.col, end_col=tok.col + len(tok.lexeme), name=tok.lexeme)
+        if tok.type == "INVALID":
+            raise self._invalid_token_error(tok, "an expression")
         # Allow domain keyword used as identifier-like token only to raise clear syntax error
         raise self._error(
             tok,

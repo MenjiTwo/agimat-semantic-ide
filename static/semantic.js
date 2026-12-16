@@ -1,12 +1,163 @@
 "use strict";
 
-/* ==================== Workspace Sample Files ==================== */
+/* ==================== Workspace Sample Files (2 Valid + 5 Error Scenarios) ==================== */
 const PRESET_DEFS = [
   {
-    id: "error_showcase",
-    filename: "error_showcase.agimat",
-    description: "All 7 semantic error classes",
-    code: `// Agimat Semantic Analyzer — Error-Per-Line Showcase
+    id: "valid_pipeline",
+    filename: "01_valid_pipeline.agimat",
+    description: "Valid #1 — Full LLM, agent, schema & guard pipeline (0 errors)",
+    code: `// Sample 1 (VALID) — Full Agimat LLM, Schema, Agent & Guard Pipeline
+model MistralBase = open("mistralai/Mistral-7B-Instruct-v0.3", temp=0.2);
+
+schema UserCard {
+    name: string,
+    age: int
+}
+
+agent ResearchAssistant {
+    bind MistralBase;
+    persona "Academic Peer Reviewer";
+    equip CalculatorTool, WebSearch;
+    retain (sliding_window=10, summary_buffer=true);
+}
+
+agent ReviewerAgent {
+    bind MistralBase;
+    persona "Logic and Citation Verifier";
+}
+
+string prompt = "Extract user name and age.";
+list retrievedDocs = ["paper1.pdf", "paper2.pdf"];
+UserCard card = infer(MistralBase, prompt) as schema UserCard ground(retrievedDocs);
+show "Age: " + card.age;
+
+string output = infer using ResearchAssistant, "Summarize findings";
+guard output {
+    assert contains_no_pii(output);
+    assert latency < 1200ms;
+}
+
+string task = "Review methodology section";
+dispatch task to [ResearchAssistant, ReviewerAgent] strategy=consensus;
+
+int score = 4;
+float bonus = score + 0.5;
+if bonus > 4.0 and not false then {
+    for doc in retrievedDocs {
+        show "Grounded source: " + doc;
+    }
+}`,
+  },
+  {
+    id: "valid_loops_io",
+    filename: "02_valid_loops_and_io.agimat",
+    description: "Valid #2 — Control flow, loops, grounding & I/O (0 errors)",
+    code: `// Sample 2 (VALID) — Control Flow, Loops, Grounding & I/O
+model FastModel = open("mistralai/Mistral-7B-Instruct-v0.3", temp=0.4);
+
+agent TutorAgent {
+    bind FastModel;
+    persona "Concise Computer Science Tutor";
+    equip QuizTool;
+    retain (sliding_window=8, max_tokens=2048);
+}
+
+string topic = "Compilers";
+read topic;
+list notes = ["lexer.md", "parser.md", "semantic.md"];
+ground with notes;
+
+int attempts = 0;
+bool passed = false;
+while attempts < 3 and not passed {
+    attempts = attempts + 1;
+    if attempts == 1 {
+        show "Attempt 1: reviewing " + topic;
+    } else if attempts == 2 {
+        string hint = infer using TutorAgent, "Give a brief study tip";
+        show hint;
+    } else {
+        passed = true;
+    }
+}
+
+int sum = 0;
+for int i = 1; i <= 5; i = i + 1 {
+    sum = sum + i;
+}
+show "Total score: " + sum;`,
+  },
+  {
+    id: "invalid_token_parser",
+    filename: "03_invalid_token_to_parser.agimat",
+    description: "Error #1 — Invalid lexical tokens reaching the parser",
+    code: `// Sample 3 (ERROR) — Invalid Lexical Tokens Reaching the Parser
+// Open the TOKENS tab to inspect each INVALID token handed from Lexer -> Parser!
+
+// 1. Invalid numeric identifier -> Lexer emits INVALID('9lives') -> Parser rejects it
+int 9lives = 1;
+
+// Valid declaration survives via panic-mode recovery:
+bool ready = true;
+
+// 2. Standalone '!' -> Lexer emits INVALID('!') -> Parser rejects condition & recovers to '{'
+if !ready {
+    show "Waiting for readiness";
+}
+
+// 3. Unrecognized character '@' -> Lexer emits INVALID('@') -> Parser rejects & synchronizes
+int price = 100 @ 5;
+
+// 4. Unterminated string -> Lexer emits INVALID('"missing quote;') -> Parser rejects initializer
+string greeting = "missing quote;
+
+// 5. Unrecognized character '$' at statement start -> Parser rejects INVALID('$')
+$badStmt = 42;
+
+// Valid statement after recovery still passes all checks:
+show ready;`,
+  },
+  {
+    id: "syntax_errors",
+    filename: "04_syntax_errors.agimat",
+    description: "Error #2 — Pure syntax & EBNF grammar errors",
+    code: `// Sample 4 (ERROR) — Syntax & EBNF Grammar Errors (Per-Line Line:Col Reporting)
+
+// 1. Missing semicolon ';' after variable declaration
+int score = 10
+
+// 2. Missing variable identifier after type keyword
+int = 25;
+
+// 3. Unexpected operator '*' inside binary expression
+int total = 5 + * 2;
+
+// 4. Missing opening brace '{' in 'if' block
+if score > 5 show "High score";
+
+// 5. Orphan 'else' block without matching 'if'
+else {
+    show "Orphan branch";
+}
+
+// 6. Missing ':' between schema field name and type (recovers to next field)
+schema BrokenCard {
+    name string,
+    age: int
+}
+
+// 7. Unclosed parenthesis '(' in expression
+show (score + 1;
+
+// 8. Missing target agent list in 'dispatch' statement
+string job = "Audit";
+dispatch job;`,
+  },
+  {
+    id: "semantic_showcase",
+    filename: "05_semantic_all_classes.agimat",
+    description: "Error #3 — All 7 semantic error classes",
+    code: `// Sample 5 (ERROR) — All 7 Semantic Error Classes per Line
 model MistralBase = open("mistralai/Mistral-7B-Instruct-v0.3", temp=0.2);
 
 schema UserCard {
@@ -51,56 +202,10 @@ assert true;
 dispatch taskName to [] strategy=consensus;`,
   },
   {
-    id: "valid_full",
-    filename: "valid_spec.agimat",
-    description: "Full valid program (0 errors)",
-    code: `// Valid Full Agimat Program — All Semantic Checks Pass
-model MistralBase = open("mistralai/Mistral-7B-Instruct-v0.3", temp=0.2);
-
-schema UserCard {
-    name: string,
-    age: int
-}
-
-agent ResearchAssistant {
-    bind MistralBase;
-    persona "Academic Peer Reviewer";
-    equip CalculatorTool, WebSearch;
-    retain (sliding_window=10, summary_buffer=true);
-}
-
-agent ReviewerAgent {
-    bind MistralBase;
-    persona "Logic and Citation Verifier";
-}
-
-string prompt = "Extract user name and age.";
-list retrievedDocs = ["paper1.pdf", "paper2.pdf"];
-UserCard card = infer(MistralBase, prompt) as schema UserCard ground(retrievedDocs);
-show "Age: " + card.age;
-
-string output = infer using ResearchAssistant, "Summarize findings";
-guard output {
-    assert contains_no_pii(output);
-    assert latency < 1200ms;
-}
-
-string task = "Review methodology section";
-dispatch task to [ResearchAssistant, ReviewerAgent] strategy=consensus;
-
-int score = 4;
-float bonus = score + 0.5;
-if bonus > 4.0 and not false then {
-    for doc in retrievedDocs {
-        show "Grounded source: " + doc;
-    }
-}`,
-  },
-  {
     id: "type_errors",
-    filename: "type_and_duration.agimat",
-    description: "Type rules, coercions & durations",
-    code: `// Type System & Duration Literal Checks
+    filename: "06_type_and_duration_errors.agimat",
+    description: "Error #4 — Type rules, coercions & duration literals",
+    code: `// Sample 6 (ERROR) — Type System & Duration Literal Checks
 int a = 10;
 float b = a + 2.5;          // Valid: int widens to float
 int badAssign = 3.14;       // Error: float cannot narrow to int
@@ -113,33 +218,26 @@ if 123 {                    // Error: condition must be bool
 string reply = "done";
 guard reply {
     assert latency < 2s;    // Valid: duration < duration
-    assert latency < 2000;  // Error: duration vs int
+    assert latency < 2000;  // Error: duration vs int (missing ms/s)
 }`,
   },
   {
-    id: "scope_errors",
-    filename: "scoping_and_shadowing.agimat",
-    description: "Lexical scoping & shadowing rules",
-    code: `// Lexical Scoping, Shadowing & Initialization Checks
-model BaseModel = open("mistral-7b", temp=0.3);
+    id: "scope_and_domain_errors",
+    filename: "07_scope_and_agent_errors.agimat",
+    description: "Error #5 — Scoping, shadowing & LLM/agent bindings",
+    code: `// Sample 7 (ERROR) — Lexical Scoping, Shadowing & Domain Binding Checks
+model TooHot = open("mistral-7b", temp=3.5); // Error: temp outside [0.0, 2.0]
+
 int x = x;                  // Error: self-referential initializer
 int total = 10;
 int total = 20;             // Error: duplicate in GLOBAL scope
 
 if total > 5 {
     int localMsg = 1;
-    int BaseModel = 99;     // Error: cannot shadow declared MODEL
+    int TooHot = 99;        // Error: cannot shadow declared MODEL
     show localMsg;
 }
-
-show localMsg;              // Error: localMsg out of scope`,
-  },
-  {
-    id: "domain_errors",
-    filename: "llm_agent_bindings.agimat",
-    description: "Model, schema, agent & dispatch checks",
-    code: `// Agimat Domain-Specific LLM / Agent / Schema Checks
-model TooHot = open("mistral-7b", temp=3.5); // Error: temp outside [0.0, 2.0]
+show localMsg;              // Error: localMsg out of scope
 
 schema Node {
     next: Node              // Error: cyclic schema definition
@@ -240,11 +338,19 @@ const themeToggle = byId("theme-toggle");
 
 const activityProblemsBadge = byId("activity-problems-badge");
 const tabProblemsCount = byId("tab-problems-count");
+const tabTokensCount = byId("tab-tokens-count");
 const tabSymbolsCount = byId("tab-symbols-count");
 const kpiTime = byId("kpi-time");
 
+const phaseCountAll = byId("phase-count-all");
+const phaseCountLexical = byId("phase-count-lexical");
+const phaseCountSyntax = byId("phase-count-syntax");
+const phaseCountSemantic = byId("phase-count-semantic");
+
 const problemSearch = byId("problem-search");
 const problemsList = byId("problems-list");
+const tokenStreamRows = byId("token-stream-rows");
+const tokensSummary = byId("tokens-summary");
 const lineReportRows = byId("line-report-rows");
 const linesSummary = byId("lines-summary");
 const symbolRows = byId("symbol-rows");
@@ -266,8 +372,8 @@ const paletteList = byId("palette-list");
 const commandCenterBtn = byId("command-center-btn");
 
 /* ==================== Workbench State ==================== */
-let openTabs = ["error_showcase", "valid_full"];
-let activeFileId = "error_showcase";
+let openTabs = ["invalid_token_parser", "syntax_errors", "semantic_showcase", "valid_pipeline"];
+let activeFileId = "invalid_token_parser";
 let latestReport = null;
 let activeView = "problems";
 let activePhaseFilter = "ALL";
@@ -550,6 +656,12 @@ function renderExplorer() {
       count.className = "tree-file-meta";
       count.textContent = String(file.errorCount);
       btn.append(count);
+    } else if (file.errorCount === 0 && file.code.trim()) {
+      const ok = document.createElement("span");
+      ok.className = "tree-file-ok";
+      ok.textContent = "✓";
+      ok.title = "0 errors";
+      btn.append(ok);
     }
 
     btn.addEventListener("click", () => openFile(file.id));
@@ -720,7 +832,17 @@ function renderSummary(report) {
 
   tabProblemsCount.textContent = String(s.error_count);
   tabProblemsCount.className = `vscode-badge${s.error_count > 0 ? " has-errors" : ""}`;
+
+  const invToks = s.invalid_token_count || 0;
+  tabTokensCount.textContent = invToks > 0 ? `${invToks} INVALID` : String(s.token_count);
+  tabTokensCount.className = `vscode-badge${invToks > 0 ? " has-errors" : ""}`;
+
   tabSymbolsCount.textContent = String(s.symbol_count);
+
+  phaseCountAll.textContent = String(s.error_count);
+  phaseCountLexical.textContent = String(s.lexical_errors);
+  phaseCountSyntax.textContent = String(s.syntax_errors);
+  phaseCountSemantic.textContent = String(s.semantic_errors);
 
   activityProblemsBadge.hidden = s.error_count === 0;
   activityProblemsBadge.textContent = String(s.error_count);
@@ -729,7 +851,7 @@ function renderSummary(report) {
   sbErrCount.textContent = String(s.error_count);
   sbBreakdown.textContent = report.valid
     ? `0 errors · ${s.token_count} tokens · ${s.symbol_count} symbols (${s.elapsed_ms} ms)`
-    : `${s.semantic_errors} semantic · ${s.syntax_errors} syntax · ${s.lexical_errors} lexical (${s.elapsed_ms} ms)`;
+    : `${s.lexical_errors} lexical · ${s.syntax_errors} syntax · ${s.semantic_errors} semantic (${s.elapsed_ms} ms)`;
 
   renderExplorer();
   renderEditorTabs();
@@ -804,19 +926,23 @@ function renderProblems() {
     const body = document.createElement("div");
     body.className = "problem-body";
 
+    const phaseTag = document.createElement("span");
+    phaseTag.className = `problem-phase-tag ${d.phase}`;
+    phaseTag.textContent = d.phase;
+
     const msg = document.createElement("span");
     msg.className = "problem-msg";
     msg.textContent = d.message;
 
     const tag = document.createElement("span");
     tag.className = "problem-code-tag";
-    tag.textContent = `${d.error_class}(${d.phase.toLowerCase()})`;
+    tag.textContent = d.error_class;
 
     const loc = document.createElement("span");
     loc.className = "problem-loc";
     loc.textContent = `[Ln ${d.line}, Col ${d.col}]`;
 
-    body.append(msg, tag, loc);
+    body.append(phaseTag, msg, tag, loc);
     main.append(icon, body);
     item.append(main);
 
@@ -857,6 +983,82 @@ function renderProblems() {
   });
 
   problemsList.append(frag);
+}
+
+function renderTokens() {
+  tokenStreamRows.replaceChildren();
+  if (!latestReport) return;
+
+  const allTokens = latestReport.tokens || [];
+  const invalidOnly = byId("filter-invalid-tokens").checked;
+  const shown = invalidOnly ? allTokens.filter((t) => t.invalid || t.type === "INVALID") : allTokens;
+  const invCount = allTokens.filter((t) => t.invalid || t.type === "INVALID").length;
+  tokensSummary.textContent =
+    invCount > 0 ? `${allTokens.length} tokens · ${invCount} INVALID` : `${allTokens.length} tokens · 0 INVALID`;
+
+  if (shown.length === 0) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 5;
+    td.className = "empty-msg";
+    td.textContent = invalidOnly ? "No INVALID tokens emitted by the lexical analyzer." : "No tokens.";
+    tr.append(td);
+    tokenStreamRows.append(tr);
+    return;
+  }
+
+  // Index parser InvalidTokenError messages by line:col so each INVALID token shows exact parser response
+  const parserRejectByPos = new Map();
+  for (const d of latestReport.diagnostics || []) {
+    if (d.phase === "Syntax" && d.error_class === "InvalidTokenError") {
+      parserRejectByPos.set(`${d.line}:${d.col}`, d.message);
+    }
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const t of shown) {
+    const isInv = t.invalid || t.type === "INVALID";
+    const tr = document.createElement("tr");
+    if (isInv) tr.className = "row-error";
+
+    const tdIdx = document.createElement("td");
+    tdIdx.className = "td-mono";
+    tdIdx.textContent = String(t.index);
+
+    const tdType = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = `tok-type-tag ${t.type}`;
+    badge.textContent = t.type;
+    tdType.append(badge);
+
+    const tdLex = document.createElement("td");
+    tdLex.className = "td-src";
+    tdLex.textContent = t.lexeme;
+    tdLex.title = t.lexeme;
+
+    const tdPos = document.createElement("td");
+    tdPos.className = "td-mono";
+    tdPos.textContent = `${t.line}:${t.col}`;
+
+    const tdHandoff = document.createElement("td");
+    if (isInv) {
+      const msg = parserRejectByPos.get(`${t.line}:${t.col}`);
+      const span = document.createElement("span");
+      span.className = "tok-handoff-err";
+      span.textContent = msg || "Emitted as INVALID -> rejected by parser via panic-mode recovery";
+      tdHandoff.append(span);
+    } else {
+      const span = document.createElement("span");
+      span.className = "tok-handoff-ok";
+      span.textContent = "Passed to parser";
+      tdHandoff.append(span);
+    }
+
+    tr.append(tdIdx, tdType, tdLex, tdPos, tdHandoff);
+    tr.addEventListener("click", () => jumpToLine(t.line, t.col, t.col + Math.max(1, t.lexeme.length)));
+    frag.append(tr);
+  }
+  tokenStreamRows.append(frag);
 }
 
 function renderLineReport() {
@@ -904,7 +1106,7 @@ function renderLineReport() {
         const div = document.createElement("div");
         div.className = "audit-err";
         const b = document.createElement("strong");
-        b.textContent = `${e.error_class} @${e.col}: `;
+        b.textContent = `[${e.phase}] ${e.error_class} @${e.col}: `;
         div.append(b, document.createTextNode(e.message));
         tdInfo.append(div);
       }
@@ -1091,6 +1293,7 @@ function renderAllViews() {
   if (!latestReport) return;
   renderSummary(latestReport);
   renderProblems();
+  renderTokens();
   renderLineReport();
   renderSymbols();
   renderAst();
@@ -1108,11 +1311,19 @@ async function runAnalysis() {
     kpiTime.textContent = "—";
     tabProblemsCount.textContent = "0";
     tabProblemsCount.className = "vscode-badge";
+    tabTokensCount.textContent = "0";
+    tabTokensCount.className = "vscode-badge";
     tabSymbolsCount.textContent = "0";
+    phaseCountAll.textContent = "0";
+    phaseCountLexical.textContent = "0";
+    phaseCountSyntax.textContent = "0";
+    phaseCountSemantic.textContent = "0";
     activityProblemsBadge.hidden = true;
     sbErrCount.textContent = "0";
     sbBreakdown.textContent = "Ready — write Agimat code to analyze";
     problemsList.innerHTML = '<div class="empty-msg">Write or open an Agimat file to inspect per-line diagnostics.</div>';
+    tokenStreamRows.replaceChildren();
+    tokensSummary.textContent = "0 tokens";
     lineReportRows.replaceChildren();
     symbolRows.replaceChildren();
     astTreeView.replaceChildren();
@@ -1168,7 +1379,7 @@ function setInspectorView(viewName) {
     tab.classList.toggle("active", isAct);
     tab.setAttribute("aria-selected", String(isAct));
   });
-  ["problems", "lines", "symbols", "ast"].forEach((v) => {
+  ["problems", "tokens", "lines", "symbols", "ast"].forEach((v) => {
     byId(`view-${v}`).hidden = v !== viewName;
   });
 }
@@ -1295,6 +1506,7 @@ const PALETTE_COMMANDS = [
   { id: "sidebar", label: "View: Toggle Primary Side Bar", desc: "Ctrl+B", run: () => toggleSidebar() },
   { id: "inspector", label: "View: Toggle Semantic Inspector", desc: "Ctrl+Alt+B", run: () => toggleInspector() },
   { id: "problems", label: "View: Focus Problems", desc: "Inspector", run: () => setInspectorView("problems") },
+  { id: "tokens", label: "View: Show Token Stream (Lexer -> Parser)", desc: "Inspector", run: () => setInspectorView("tokens") },
   { id: "lines", label: "View: Show Line-by-Line Audit", desc: "Inspector", run: () => setInspectorView("lines") },
   { id: "symbols", label: "View: Show Symbol Table", desc: "Inspector", run: () => setInspectorView("symbols") },
   { id: "ast", label: "View: Show Decorated AST", desc: "Inspector", run: () => setInspectorView("ast") },
@@ -1425,6 +1637,7 @@ function executeAction(action) {
     case "toggle-sidebar": toggleSidebar(); break;
     case "toggle-inspector": toggleInspector(); break;
     case "view-problems": setInspectorView("problems"); break;
+    case "view-tokens": setInspectorView("tokens"); break;
     case "view-lines": setInspectorView("lines"); break;
     case "view-symbols": setInspectorView("symbols"); break;
     case "view-ast": setInspectorView("ast"); break;
@@ -1568,6 +1781,7 @@ document.querySelectorAll("[data-ast-mode]").forEach((btn) => {
   });
 });
 
+byId("filter-invalid-tokens").addEventListener("change", renderTokens);
 byId("filter-errors-only").addEventListener("change", renderLineReport);
 byId("show-builtins").addEventListener("change", renderSymbols);
 copyJsonBtn.addEventListener("click", copySemanticJson);

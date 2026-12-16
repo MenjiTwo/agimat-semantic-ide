@@ -1646,7 +1646,20 @@ def analyze_semantics(source: str) -> dict[str, Any]:
     lex_cnt = sum(1 for d in all_diags if d.phase == "Lexical")
     syn_cnt = sum(1 for d in all_diags if d.phase == "Syntax")
     sem_cnt = sum(1 for d in all_diags if d.phase == "Semantic")
+    invalid_tok_cnt = sum(1 for t in tokens if t.type == "INVALID")
     error_lines = sorted({d.line for d in all_diags})
+
+    token_dicts = [
+        {
+            "index": i,
+            "type": t.type,
+            "lexeme": t.lexeme,
+            "line": t.line,
+            "col": t.col,
+            "invalid": t.type == "INVALID",
+        }
+        for i, t in enumerate(tokens, start=1)
+    ]
 
     user_symbols = [s for s in analyzer.all_symbols if not s.builtin]
     return {
@@ -1659,10 +1672,12 @@ def analyze_semantics(source: str) -> dict[str, Any]:
             "syntax_errors": syn_cnt,
             "semantic_errors": sem_cnt,
             "token_count": len(tokens),
+            "invalid_token_count": invalid_tok_cnt,
             "symbol_count": len(user_symbols),
             "total_symbol_count": len(analyzer.all_symbols),
             "elapsed_ms": elapsed_ms,
         },
+        "tokens": token_dicts,
         "diagnostics": [d.to_dict() for d in all_diags],
         "line_report": line_report,
         "symbols": [s.to_dict() for s in analyzer.all_symbols],
@@ -1810,10 +1825,47 @@ def run_self_tests() -> bool:
             res = analyze_semantics(src)
             phases = {d["phase"] for d in res["diagnostics"]}
             self.assertIn("Lexical", phases)
+            self.assertIn("Syntax", phases)
             self.assertIn("Semantic", phases)
             self.assertIn(1, res["summary"]["error_lines"])
             self.assertIn(2, res["summary"]["error_lines"])
             self.assertIn(3, res["summary"]["error_lines"])
+
+        def test_invalid_token_reaches_parser(self) -> None:
+            src = (
+                'int 9lives = 1;\n'
+                'bool ready = true;\n'
+                'if !ready { show "Wait"; }\n'
+                'int price = 100 @ 5;\n'
+                'string broken = "unterminated;\n'
+                'show ready;\n'
+            )
+            res = analyze_semantics(src)
+            self.assertFalse(res["valid"])
+            invalid_toks = [t for t in res["tokens"] if t["type"] == "INVALID"]
+            self.assertEqual([t["lexeme"] for t in invalid_toks], ["9lives", "!", "@", '"unterminated;'])
+            self.assertEqual(res["summary"]["invalid_token_count"], 4)
+            syn_invalid = [d for d in res["diagnostics"] if d["phase"] == "Syntax" and d["error_class"] == "InvalidTokenError"]
+            self.assertEqual([d["line"] for d in syn_invalid], [1, 3, 4, 5])
+            # Valid line 2 and line 6 should have zero errors after recovery
+            self.assertNotIn(2, res["summary"]["error_lines"])
+            self.assertNotIn(6, res["summary"]["error_lines"])
+
+        def test_syntax_errors_per_line_with_recovery(self) -> None:
+            src = (
+                'int score = 10\n'
+                'int = 25;\n'
+                'int total = 5 + * 2;\n'
+                'if score > 5 show "High";\n'
+                'else { show "Orphan"; }\n'
+                'schema Broken { name string, age: int }\n'
+                'show (score + 1;\n'
+            )
+            res = analyze_semantics(src)
+            self.assertFalse(res["valid"])
+            syn_lines = sorted({d["line"] for d in res["diagnostics"] if d["phase"] == "Syntax"})
+            self.assertEqual(syn_lines, [1, 2, 3, 4, 5, 6, 7])
+            self.assertGreaterEqual(res["summary"]["syntax_errors"], 7)
 
     result = unittest.TextTestRunner(verbosity=2).run(
         unittest.defaultTestLoader.loadTestsFromTestCase(SemanticTests)
